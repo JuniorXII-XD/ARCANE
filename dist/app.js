@@ -151,7 +151,7 @@ if(video.currentTime!==lastVideo&&!inFlight&&now-lastDetect>detectInterval){
 }
 const frameClock=new FrameClock();
 const morphBuffer=shapes.cube.map(line=>line.map(p=>[...p]));
-function render(now){if(!running&&!demo)return;const frameDt=frameClock.tick(now,graphics.fps);if(frameDt===null){raf=requestAnimationFrame(render);return;}feedback.clearRect(0,0,W,H);const frameStart=performance.now();const dt=frameDt;lastFrame=now;ctx.clearRect(0,0,W,H);cameraFilters.update(now,{shape:spell.shape,visible:demo?demoVisible:spell.on,heartPhase:spell.heart.phase,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});let on=false,point=null;
+function render(now){if(!running&&!demo)return;ensureEnergyView();const frameDt=frameClock.tick(now,graphics.fps);if(frameDt===null){raf=requestAnimationFrame(render);return;}feedback.clearRect(0,0,W,H);const frameStart=performance.now();const dt=frameDt;lastFrame=now;ctx.clearRect(0,0,W,H);cameraFilters.update(now,{shape:spell.shape,visible:demo?demoVisible:spell.on,heartPhase:spell.heart.phase,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});let on=false,point=null;
 if(demo){point={x:W*.5+Math.sin(now*.0004)*W*.025,y:H*.76};on=demoVisible;spell.on=on;spell.point=null;spell.rotation=(now-demoEpoch)*.0004;setText('right',({cube:'ลูกบาศก์',sphere:'ไอโคสเฟียร์',pyramid:'พีระมิด'})[spell.shape]);setText('left',spell.compressed?'บีบอัด':'หมุนอัตโนมัติ');setText('hint','โหมดตัวอย่าง')}
 else if(running&&video.readyState>=2){const f=fit();cameraFilters.grade(ctx,video,f,W,H,now,{quality:quality==='low'?'low':'high',point:anchor,r:Math.min(W,H)*.2*scale,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
 
@@ -198,7 +198,11 @@ $('demo-rebuild').addEventListener('click',()=>{if(demo){demoVisible=true;spell.
 
 $('render-style').addEventListener('change',()=>{renderStyle=$('render-style').value});
 
-import('./energy-view.mjs').then(({EnergyView})=>{try{energyView=new EnergyView($('stage'));energyView.setQuality(quality==='low'?'low':'high');energyView.resize(W,H);energyView.canvas.hidden=!graphics.webgl}catch{energyView=null}}).catch(()=>{});
+let energyLoading=null,energyLoadFailed=false;
+function ensureEnergyView(){
+ if(!graphics.webgl||energyView||energyLoading||energyLoadFailed)return;
+ energyLoading=import('./energy-view.mjs').then(({EnergyView})=>{energyView=new EnergyView($('stage'));energyView.setQuality(quality==='low'?'low':'high');energyView.resize(W,H);energyView.canvas.hidden=!graphics.webgl}).catch(()=>{energyLoadFailed=true}).finally(()=>{energyLoading=null});
+}
 $('quality').value=quality;
 function applyQuality(){quality=$('quality').value;document.body.dataset.quality=quality;graphics=graphicsFor(quality);detectInterval=graphics.trackingMs;energyView?.setQuality(quality==='low'?'low':'high');if(energyView){energyView.clear();energyView.canvas.hidden=!graphics.webgl||!energyView.healthy}heartView.setQuality(quality==='low'?'low':'high',graphics.heart);if(dissolution)dissolution.fragments=dissolution.fragments.slice(0,graphics.fragments);resize();syncQualityCards();try{localStorage.setItem('arcane-quality',quality)}catch{}}
 $('quality').addEventListener('change',applyQuality);syncQualityCards();wireRadioPicker('.quality-picker','[data-quality]',button=>{$('quality').value=button.dataset.quality;applyQuality()});wireRadioPicker('.style-picker','[data-style]',button=>{renderStyle=button.dataset.style;$('render-style').value=renderStyle;for(const el of document.querySelectorAll('[data-style]')){const selected=el===button;el.setAttribute('aria-checked',String(selected));el.tabIndex=selected?0:-1}});
